@@ -3,6 +3,7 @@ import {
   httpBatchLink,
   httpLink,
   loggerLink,
+  routerType,
   splitLink,
   TRPCClientError,
   type TRPCLink,
@@ -86,7 +87,8 @@ const toastLink: TRPCLink<AppRouter> = () => {
 
 const ENABLE_LOGGING = false;
 
-export const trpcClient = createTRPCClient<AppRouter>({
+export const trpcClient = createTRPCClient({
+  router: routerType<AppRouter>(),
   links: [
     toastLink,
     loggerLink({

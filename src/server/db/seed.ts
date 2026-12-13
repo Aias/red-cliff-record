@@ -10,8 +10,8 @@
  * Or called from CLI: rcr db seed
  */
 
-import type { RecordInsert } from '@hozo';
 import { records } from '@hozo';
+import type { RecordInsert } from '@hozo';
 import { db } from '@/server/db/connections/postgres';
 import { createIntegrationLogger } from '../integrations/common/logging';
 

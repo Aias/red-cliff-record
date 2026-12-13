@@ -1,7 +1,7 @@
 import type { IntegrationType } from '@hozo/schema/operations';
 import { CornerDownRightIcon } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { memo } from 'react';
+import type { ReactNode } from 'react';
 import { IntegrationLogo } from '@/components/integration-logo';
 import { LazyVideo } from '@/components/lazy-video';
 import { getRecordTitleFallbacks, type RecordData } from '@/lib/hooks/record-queries';
