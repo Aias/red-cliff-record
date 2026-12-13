@@ -1,5 +1,5 @@
-import type { LinkOptions } from '@tanstack/react-router';
 import { Link } from '@tanstack/react-router';
+import type { LinkOptions } from '@tanstack/react-router';
 import { RectangleEllipsisIcon, ShoppingBasketIcon } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { HoverCard } from '@/components/hover-card';

@@ -1,5 +1,5 @@
-import type { ErrorComponentProps } from '@tanstack/react-router';
 import { ErrorComponent, Link, rootRouteId, useMatch, useRouter } from '@tanstack/react-router';
+import type { ErrorComponentProps } from '@tanstack/react-router';
 import { Button } from '@/components/button';
 import { styled } from '@/styled-system/jsx';
 

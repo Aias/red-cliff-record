@@ -1,6 +1,6 @@
 {
   "name": "@aias/hozo",
-  "version": "0.13.0",
+  "version": "0.13.1",
   "description": "Shared schema, relations, and validation for Red Cliff Record",
   "license": "MIT",
   "repository": {
@@ -32,13 +32,13 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "drizzle-kit": "1.0.0-rc.5",
-    "drizzle-orm": "1.0.0-rc.5",
-    "typescript": "7.1.0-beta",
+    "drizzle-kit": "1.0.0-rc.6",
+    "drizzle-orm": "1.0.0-rc.6",
+    "typescript": "7.1.1-rc",
     "zod": "~4.6.7"
   },
   "peerDependencies": {
-    "drizzle-orm": "1.0.0-rc.5",
+    "drizzle-orm": "1.0.0-rc.6",
     "zod": "~4.6.7"
   }
 }
