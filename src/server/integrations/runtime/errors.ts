@@ -1,3 +1,5 @@
+import { SQL } from 'bun';
+import { DrizzleQueryError } from 'drizzle-orm';
 import { Data, type Cause, type Config } from 'effect';
 import type { HttpClientError } from 'effect/http';
 import type { RateLimiter } from 'effect/persistence';
@@ -34,7 +36,7 @@ export type IntegrationError =
 
 export const describeError = (error: unknown): string => {
   if (error instanceof ApiRequestError) {
-    return `API request failed (${error.resource}): ${error.cause instanceof Error ? error.cause.message : String(error.cause)}`;
+    return `API request failed (${error.resource}): ${describeError(error.cause)}`;
   }
   if (error instanceof ApiValidationError) {
     const details = error.issues
@@ -44,7 +46,11 @@ export const describeError = (error: unknown): string => {
     return `API response validation failed (${error.resource}): ${details}`;
   }
   if (error instanceof DbError) {
-    return `Database operation failed (${error.operation}): ${error.cause instanceof Error ? error.cause.message : String(error.cause)}`;
+    return `Database operation failed (${error.operation}): ${describeError(error.cause)}`;
+  }
+  if (error instanceof DrizzleQueryError && error.cause) return describeError(error.cause);
+  if (error instanceof SQL.PostgresError && error.detail) {
+    return `${error.message}: ${error.detail}`;
   }
   return error instanceof Error ? error.message : String(error);
 };
