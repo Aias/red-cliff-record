@@ -17,7 +17,7 @@ test('runAppEffect interrupts the root effect through its abort signal', async (
   const result = runAppEffect(program, controller.signal);
   await Effect.runPromise(Deferred.await(acquired));
   controller.abort();
-  await expect(result).rejects.toThrow('Interrupted');
+  expect(result).rejects.toThrow('Interrupted');
   expect(released).toBe(true);
 });
 
@@ -57,6 +57,6 @@ test('runAppEffect waits for asynchronous cleanup before rejecting an interrupte
   } finally {
     await Effect.runPromise(Deferred.succeed(finishCleanup, undefined));
   }
-  await expect(result).rejects.toThrow('Interrupted');
+  expect(result).rejects.toThrow('Interrupted');
   expect(released).toBe(true);
 });

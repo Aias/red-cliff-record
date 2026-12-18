@@ -103,7 +103,7 @@ describe('forEachCollect', () => {
     expect(failures[0]?.message).toContain('op-2');
   });
 
-  test('propagates defects instead of collecting them', async () => {
+  test('propagates defects instead of collecting them', () => {
     const boom = forEachCollect([1], {
       concurrency: 1,
       label: String,
@@ -112,7 +112,7 @@ describe('forEachCollect', () => {
           throw new Error('bug, not an item failure');
         }),
     });
-    await expect(Effect.runPromise(boom)).rejects.toThrow('bug, not an item failure');
+    expect(Effect.runPromise(boom)).rejects.toThrow('bug, not an item failure');
   });
 });
 

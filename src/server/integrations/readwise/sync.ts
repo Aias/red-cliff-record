@@ -170,7 +170,23 @@ const persistDocuments = (documents: ReadonlyArray<ReadwiseArticle>) =>
     let entriesCreated = 0;
     const failures: Array<ItemFailure> = [];
     for (const level of levels) {
-      const result = yield* forEachCollect(level, {
+      const parentIds = level.flatMap((doc) => doc.parent_id ?? []);
+      const parents = yield* database.use('readwiseDocuments.parents', (client) =>
+        client.query.readwiseDocuments.findMany({
+          where: { id: { in: parentIds } },
+          columns: { id: true },
+        })
+      );
+      const storedParentIds = new Set(parents.map((parent) => parent.id));
+      const isOrphan = (doc: ReadwiseArticle) =>
+        doc.parent_id !== null && !storedParentIds.has(doc.parent_id);
+      for (const orphan of level.filter(isOrphan)) {
+        yield* Effect.logWarning(
+          `Skipped ${orphan.category} ${orphan.id}: parent document ${orphan.parent_id} is not in the database. Content: ${orphan.content?.slice(0, 120) ?? 'none'}`
+        );
+      }
+      const persistable = level.filter((doc) => !isOrphan(doc));
+      const result = yield* forEachCollect(persistable, {
         concurrency: DB_CONCURRENCY,
         label: (doc) => doc.id,
         worker: (doc) => {
