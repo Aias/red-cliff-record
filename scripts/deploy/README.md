@@ -14,7 +14,7 @@ This directory contains scripts for automatically deploying Red Cliff Record whe
 
 2. Ensure Git is configured with proper credentials to pull from your repository.
 
-3. Ensure Bun is installed (required for running the application).
+3. Install the Bun version pinned in the root `package.json` under `packageManager`. Run `bun --version` as the deployment user to verify it before starting PM2.
 
 ### Initial Build
 

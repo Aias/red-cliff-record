@@ -14,10 +14,8 @@ jobs:
         with:
           node-version: '26'
 
-      # 2 – Install Bun
+      # 2 – Install the Bun version from package.json
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
 
       # 3 – Install dependencies
       - run: bun install

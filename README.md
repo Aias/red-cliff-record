@@ -17,7 +17,7 @@ A personal knowledge repository that aggregates data from multiple external sour
 
 Before you begin, ensure you have the following installed:
 
-- **Bun** runtime & package manager (`curl -fsSL https://bun.sh/install | bash`)
+- **Bun 1.5.0** runtime & package manager (`curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"`)
 - **Node.js v24+** (check with `node --version`)
 - **PostgreSQL** (v14+ recommended) with the following extensions:
   - `vector` - for vector embeddings (install via `CREATE EXTENSION vector;`)
