@@ -26,6 +26,12 @@ bun run build
 
 This creates the production build in the `dist/` directory.
 
+### Optional native server
+
+Bun's ahead-of-time compiler targets the build machine. On the Mac mini, test `bun run build:aot` and `bun run test:aot` in a separate checkout first. The smoke test uses temporary settings and a random port. The build also produces `build/rcr` for local CLI use.
+
+To opt in, disable PM2's `dist` watch for the app so the deployment monitor controls restarts after compilation. Set `RCR_SERVER_AOT=1` in the deployment checkout's `.env`, run `bun run build`, then restart `red-cliff-record` after the build succeeds. Future monitor builds compile the server after Vite. An explicit native start fails if its binary is missing. For rollback, remove the flag and restart the app to use `server.ts` with the existing Vite build.
+
 ### Installation
 
 1. Clone the repository and navigate to it:
@@ -51,8 +57,8 @@ This creates the production build in the `dist/` directory.
 
 The `ecosystem.config.cjs` file in the root directory manages:
 
-- **red-cliff-record**: The main application (runs on `bun run server.ts`)
-- **red-cliff-zero-cache**: The Zero sync engine, which replicates the entity graph to clients. The app cannot load data without it; database prerequisites (`wal_level`, publication, `ZERO_*` variables) are in the main `README.md` → Zero Sync Engine
+- **red-cliff-record**: The main application (`bun run start` selects the source or native server)
+- **red-cliff-zero-cache**: Bun launches the separate Node.js Zero sync engine, which replicates the entity graph to clients. The app cannot load data without it; database prerequisites (`wal_level`, publication, `ZERO_*` variables) are in the main `README.md` → Zero Sync Engine
 - **red-cliff-deploy**: The auto-deployment monitor that checks for updates every 60 seconds
 
 The `prebuild` hook restarts Zero and waits for its local readiness endpoint before the deployment build writes any output. It runs only when the build belongs to this checkout's deployment monitor. Ordinary local and CI builds do not touch PM2. This keeps new clients from connecting to an older Zero server, including when PM2 watches `dist`.

@@ -1,6 +1,4 @@
-import { realpathSync } from 'fs';
-import { dirname, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { resolve } from 'path';
 import { links, PREDICATES, records } from '@hozo';
 import { spawn } from 'bun';
 import { count } from 'drizzle-orm';
@@ -11,11 +9,8 @@ import { seedDatabase } from '@/server/db/seed';
 import { getDatabaseUrl } from '@/server/lib/db-url';
 import { createError } from '../lib/errors';
 import { respond, success } from '../lib/output';
+import { projectRoot } from '../project-root';
 
-// Resolve project root from this file's location (src/server/cli/rcr/commands/db.ts -> project root)
-const scriptPath = fileURLToPath(import.meta.url);
-const realScriptPath = realpathSync(scriptPath);
-const projectRoot = resolve(dirname(realScriptPath), '../../../../..');
 const dbManagerPath = resolve(projectRoot, 'src/server/db/db-manager.sh');
 
 const targetArgument = Argument.Literals('target', ['prod', 'dev']).pipe(

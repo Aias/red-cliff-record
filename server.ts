@@ -1,3 +1,6 @@
+// Standalone AOT builds skip bunfig.toml. Install the Zod hook before loading the app.
+import 'zod/compile';
+
 // https://github.com/TanStack/router/tree/main/examples/react/start-bun
 
 /**

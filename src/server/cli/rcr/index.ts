@@ -6,9 +6,9 @@
 // Auto-compiles every zod schema on first parse. The bunfig.toml preload only
 // applies when CWD is the repo root; the linked `rcr` bin runs from anywhere.
 import 'zod/compile';
-import { existsSync, readFileSync, realpathSync } from 'fs';
-import { dirname, join, resolve } from 'path';
-import { fileURLToPath } from 'url';
+import { existsSync, readFileSync } from 'fs';
+import { join, resolve } from 'path';
+import { projectRoot } from './project-root';
 
 // Load environment variables from project root or ~/.secrets when CWD has no .env
 // Bun automatically loads .env from CWD, so we only need fallback logic
@@ -46,34 +46,18 @@ function loadEnvFile(path: string) {
 // Only load manually if CWD has no .env (Bun handles CWD automatically)
 const cwdEnv = resolve(process.cwd(), '.env');
 if (!existsSync(cwdEnv)) {
-  // Try to find project root by resolving symlink
-  try {
-    const scriptPath = fileURLToPath(import.meta.url);
-    const realScriptPath = realpathSync(scriptPath);
-    // Navigate from src/server/cli/rcr/index.ts to project root
-    const projectRoot = resolve(dirname(realScriptPath), '../../../..');
-    const projectEnv = join(projectRoot, '.env');
-
-    if (existsSync(projectEnv)) {
-      loadEnvFile(projectEnv);
-    } else {
-      // Fallback to ~/.secrets
-      const homeSecrets = join(process.env.HOME || '~', '.secrets');
-      if (existsSync(homeSecrets)) {
-        loadEnvFile(homeSecrets);
-      }
-    }
-  } catch {
-    // If symlink resolution fails, try ~/.secrets
-    const homeSecrets = join(process.env.HOME || '~', '.secrets');
-    if (existsSync(homeSecrets)) {
-      loadEnvFile(homeSecrets);
-    }
-  }
+  const projectEnv = join(projectRoot, '.env');
+  loadEnvFile(existsSync(projectEnv) ? projectEnv : join(process.env.HOME || '~', '.secrets'));
 }
 
 // Set NODE_ENV=development when --dev flag is present (must happen before DB imports)
 if (process.argv.includes('--dev')) {
+  // Never fall back to a generic (potentially production) URL for an explicit --dev.
+  if (!process.env.DATABASE_URL_DEV) {
+    const error = { code: 'DATABASE_ERROR', message: 'The --dev flag requires DATABASE_URL_DEV.' };
+    console.error(JSON.stringify({ error }));
+    process.exit(1);
+  }
   process.env.NODE_ENV = 'development';
 }
 
