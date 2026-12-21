@@ -30,7 +30,7 @@ This creates the production build in the `dist/` directory.
 
 Bun's ahead-of-time compiler targets the build machine. On the Mac mini, test `bun run build:aot` and `bun run test:aot` in a separate checkout first. The smoke test uses temporary settings and a random port. The build also produces `build/rcr` for local CLI use.
 
-To opt in, disable PM2's `dist` watch for the app so the deployment monitor controls restarts after compilation. Set `RCR_SERVER_AOT=1` in the deployment checkout's `.env`, run `bun run build`, then restart `red-cliff-record` after the build succeeds. Future monitor builds compile the server after Vite. An explicit native start fails if its binary is missing. For rollback, remove the flag and restart the app to use `server.ts` with the existing Vite build.
+To opt in, set `RCR_SERVER_AOT=1` in the deployment checkout's `.env`, run `bun run build`, then restart `red-cliff-record` after the build succeeds. Future monitor builds compile the server after Vite. An explicit native start fails if its binary is missing. For rollback, remove the flag and restart the app to use `server.ts` with the existing Vite build.
 
 ### Installation
 
@@ -61,16 +61,19 @@ The `ecosystem.config.cjs` file in the root directory manages:
 - **red-cliff-zero-cache**: Bun launches the separate Node.js Zero sync engine, which replicates the entity graph to clients. The app cannot load data without it; database prerequisites (`wal_level`, publication, `ZERO_*` variables) are in the main `README.md` → Zero Sync Engine
 - **red-cliff-deploy**: The auto-deployment monitor that checks for updates every 60 seconds
 
-The `prebuild` hook restarts Zero and waits for its local readiness endpoint before the deployment build writes any output. It runs only when the build belongs to this checkout's deployment monitor. Ordinary local and CI builds do not touch PM2. This keeps new clients from connecting to an older Zero server, including when PM2 watches `dist`.
+The `prebuild` hook restarts Zero and waits for its local readiness endpoint before the deployment build writes any output. It runs only when the build belongs to this checkout's deployment monitor. Ordinary local and CI builds do not touch PM2. This keeps new clients from connecting to an older Zero server.
 
 The running monitor reads the hook from `package.json` on each `bun run build`, so changes to the hook take effect after a pull without restarting the monitor. A failed restart or readiness check blocks the build. A pending commit in `.zero-cache/pending-deploy-commit` lets retries wait for a slow Zero startup without restarting it again. The hook clears the marker once Zero is ready.
 
 Zero needs at least five ChangeDB connections plus one per view-syncer. The two workers in `.env.example` require at least seven ChangeDB connections, in addition to upstream and CVR database connections. `ZERO_CHANGE_MAX_CONNS` does not limit ChangeDB usage.
 
-Two of the moving parts sit outside the auto-deploy loop:
+The monitor restarts the app after each successful build. After a manual `bun run build` on the host, run `pm2 restart red-cliff-record` to serve the new build.
+
+Three of the moving parts sit outside the auto-deploy loop:
 
 - The monitor holds its loaded copy of `auto-deploy.sh` in memory, so edits to the script (new deploy steps included) take effect only after `pm2 restart red-cliff-deploy`.
 - `pm2 restart` only touches processes pm2 already knows about, so apps added to `ecosystem.config.cjs` must be registered with `pm2 start ecosystem.config.cjs`, then persisted with `pm2 save`.
+- PM2 keeps an app's registered options through `pm2 restart`, including its file watcher. To apply changed options from `ecosystem.config.cjs`, run `pm2 delete <name>`, `pm2 start ecosystem.config.cjs --only <name>`, then `pm2 save`.
 
 ### Logging
 
