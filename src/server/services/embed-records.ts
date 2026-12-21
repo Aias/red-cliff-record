@@ -114,7 +114,7 @@ export async function embedRecordsByIds(recordIds: number[]): Promise<EmbedRecor
         }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        logger.error(`Failed to embed batch of ${batch.length} record(s): ${message}`);
+        logger.error(`Failed to embed batch of ${batch.length} record(s)`, error);
         for (const item of batch) {
           resultMap.set(item.recordId, { recordId: item.recordId, success: false, error: message });
         }
@@ -128,7 +128,9 @@ export async function embedRecordsByIds(recordIds: number[]): Promise<EmbedRecor
 
   const successCount = results.filter((r) => r.success).length;
   const failCount = results.length - successCount;
-  logger.info(`Embedded ${successCount} record(s), ${failCount} failed`);
+  logger[failCount > 0 ? 'warn' : 'info'](
+    `Embedded ${successCount} record(s), ${failCount} failed`
+  );
 
   return results;
 }
@@ -204,7 +206,7 @@ export async function embedRecords(): Promise<number> {
   logger.info(`Found ${recordsWithoutEmbeddings.length} records without embeddings`);
 
   if (recordsWithoutEmbeddings.length === 0) {
-    logger.complete('No records to embed');
+    logger.skip('No records to embed');
     return 0;
   }
 
@@ -213,7 +215,9 @@ export async function embedRecords(): Promise<number> {
   const successCount = results.filter((r) => r.success).length;
   const failCount = results.filter((r) => !r.success).length;
 
-  logger.complete(`Embedded ${successCount} records, ${failCount} failed`);
+  logger[failCount > 0 ? 'warn' : 'complete'](
+    `Embedded ${successCount} records, ${failCount} failed`
+  );
 
   return successCount;
 }

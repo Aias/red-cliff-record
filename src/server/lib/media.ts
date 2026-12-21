@@ -31,7 +31,7 @@ function getEnv(key: EnvKey): string {
   // This assumes process.env is available during initialization or build
   // or that this runs in an environment where process.env is populated.
   const value = process.env[key];
-  if (!value) console.warn(`Warning: ${key} environment variable is not set`);
+  if (!value) logger.warn(`${key} environment variable is not set`);
   return value ?? '';
 }
 
@@ -218,7 +218,7 @@ export async function uploadMediaToR2(mediaUrl: string): Promise<string> {
 
   const totalTime = Date.now() - startTime;
   const uploadTime = Date.now() - uploadStartTime;
-  logger.info(`✓ Complete: ${mediaUrl} → ${publicURL(key)}`);
+  logger.info(`Uploaded ${mediaUrl} → ${publicURL(key)}`);
   logger.info(
     `Size: ${sizeMB}MB | Download: ${uploadStartTime - startTime}ms | Upload: ${uploadTime}ms | Total: ${totalTime}ms`
   );
@@ -288,7 +288,7 @@ export async function getMediaInsertData(
       height,
     };
   } catch (err) {
-    console.error('Error getting smart metadata for media', url, err);
+    logger.error(`Failed to read metadata for media ${url}`, err);
     return null;
   }
 }

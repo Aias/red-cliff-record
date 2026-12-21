@@ -463,7 +463,7 @@ export async function createMediaFromTweets() {
         }
 
         logger.info(
-          `[${processed}/${mediaWithTweets.length}] ✓ Created media ${newMedia.id} for ${mediaItem.url}`
+          `[${processed}/${mediaWithTweets.length}] Created media ${newMedia.id} for ${mediaItem.url}`
         );
 
         await db
@@ -480,7 +480,7 @@ export async function createMediaFromTweets() {
             .where(eq(media.id, newMedia.id));
         }
       } catch (error) {
-        logger.error(`Failed to process media ${item.mediaUrl}:`, error);
+        logger.error(`Failed to process media ${item.mediaUrl}`, error);
         // Mark as deleted to skip in future runs
         await db
           .update(twitterMedia)

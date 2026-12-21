@@ -2,6 +2,7 @@ import type { IntegrationType } from '@hozo';
 import { Effect, Exit, Layer, Logger, ManagedRuntime } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import { RateLimiter } from 'effect/persistence';
+import { effectLogger } from '../common/logging';
 import { databaseLayer } from './db';
 import { debugSinkDisabled } from './debug';
 import { DbError } from './errors';
@@ -15,7 +16,7 @@ export const appLayer = Layer.mergeAll(
   FetchHttpClient.layer,
   rateLimiterLayer,
   runTrackerLayer.pipe(Layer.provide(databaseLayer)),
-  Layer.succeed(Logger.LogToStderr, true)
+  Logger.layer([effectLogger])
 );
 
 export const runAppEffect = async <A, E>(
