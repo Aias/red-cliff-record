@@ -110,7 +110,7 @@
     "concurrently": "~10.1.0",
     "drizzle-kit": "1.0.0-rc.6",
     "drizzle-zero": "~1.0.0-beta.1",
-    "oxc-transform-react": "~0.156.0",
+    "oxc-transform-react": "~0.163.0",
     "oxfmt": "~0.83.0",
     "oxlint": "~1.98.0",
     "oxlint-tsgolint": "~7.1.2000",
