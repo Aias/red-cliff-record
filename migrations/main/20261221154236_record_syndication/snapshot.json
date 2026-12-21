@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dc531479-8c13-408c-90f0-ae1c1698caf7",
+  "prevIds": [
+    "39810f41-8d31-40bc-b83c-0fed95869796"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "records",
+        "is_syndicated"
+      ],
+      "writes": [
+        "s|col|public.records.is_syndicated",
+        "n|col|public.records.is_syndicated",
+        "e|col|public.records.is_syndicated"
+      ],
+      "reads": [
+        "n|tbl|public.records",
+        "n|sch|public"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "records",
+        "name": "is_syndicated",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "true",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

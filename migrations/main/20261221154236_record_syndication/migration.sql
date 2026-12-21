@@ -1,0 +1,1 @@
+ALTER TABLE "records" ADD COLUMN "is_syndicated" boolean DEFAULT true NOT NULL;

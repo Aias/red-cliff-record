@@ -65,6 +65,7 @@ export const RecordUpdateFieldsSchema = z.object({
   formatId: IdSchema.nullable().optional(),
   isCurated: z.boolean().optional(),
   isPrivate: z.boolean().optional(),
+  isSyndicated: z.boolean().optional(),
 });
 
 export const UpdateRecordSchema = RecordUpdateFieldsSchema.extend({ id: IdSchema });

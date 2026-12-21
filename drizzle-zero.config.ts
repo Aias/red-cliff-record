@@ -31,6 +31,7 @@ export default drizzleZeroConfig(
         mediaCaption: true,
         eloScore: number().from('elo_score'),
         isPrivate: boolean().from('is_private'),
+        isSyndicated: boolean().from('is_syndicated'),
         recordCuratedAt: true,
         reminderAt: true,
         sources: true,
