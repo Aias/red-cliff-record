@@ -11,9 +11,10 @@ cleanup() {
     rm -rf "$tmp"
 }
 trap cleanup EXIT
-mkdir -p "$tmp"/{build,dist,elsewhere,src/server/db}
+mkdir -p "$tmp"/{build,dist/server,elsewhere,src/server/db}
 cp build/rcr "$tmp/build/"
-cp dist/server/rcr-server "$tmp/"
+cp dist/server/rcr-server "$tmp/dist/server/"
+cp package.json "$tmp/"
 cp src/server/db/db-manager.sh "$tmp/src/server/db/"
 ln -s "$repo/dist/client" "$tmp/dist/client"
 cd "$tmp"
@@ -21,7 +22,7 @@ clean=(env -i PATH="$PATH" HOME="$tmp" NODE_ENV=production)
 dev=postgres://localhost:1/rcr_dev
 prod=postgres://localhost:1/rcr_prod
 grep -vE '^(DATABASE_URL|PUBLIC_URL=)' "$repo/.env.example" > .env
-printf 'PUBLIC_URL=http://localhost\nPORT=0\nDATABASE_URL_DEV=%s\n' "$dev" >> .env
+printf 'PUBLIC_URL=http://localhost\nPORT=0\nRCR_SERVER_AOT=1\nDATABASE_URL_DEV=%s\n' "$dev" >> .env
 
 # Only the dev URL exists. A build that inlines "production" in getDatabaseUrl fails here.
 ln -s "$tmp/build/rcr" elsewhere/rcr
@@ -41,7 +42,8 @@ printf 'DATABASE_URL_PROD=%s\n' "$prod" >> .env
 grep -q '"dryRun":true' backup.json
 
 # No dist/server JS, node_modules, or bunfig.toml is present in this directory.
-"${clean[@]}" ./rcr-server >server.log 2>&1 &
+# The start script must read RCR_SERVER_AOT from .env, or it falls back to the absent server.ts.
+"${clean[@]}" bun run start >server.log 2>&1 &
 pid=$!
 for ((i=0; i<150; i++)); do
     port=$(sed -n 's/.*Server listening on http:\/\/localhost:\([0-9]*\).*/\1/p' server.log)
