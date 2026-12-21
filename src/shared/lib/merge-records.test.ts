@@ -17,6 +17,7 @@ const record = (overrides: Partial<RecordSlim> = {}): RecordSlim => ({
   mediaCaption: null,
   eloScore: 1200,
   isPrivate: false,
+  isSyndicated: true,
   recordCuratedAt: null,
   reminderAt: null,
   sources: null,
@@ -81,5 +82,12 @@ describe('mergeRecords', () => {
   test('never replaces text with an empty source value', () => {
     const merged = mergeRecords(record({ id: 2, title: '' }), target, { title: 'source' });
     expect(merged.title).toBe('A Pattern Language');
+  });
+
+  test('stays out of syndication when either record is', () => {
+    const unsyndicated = record({ id: 2, isSyndicated: false });
+    expect(mergeRecords(unsyndicated, target).isSyndicated).toBe(false);
+    expect(mergeRecords(target, unsyndicated).isSyndicated).toBe(false);
+    expect(mergeRecords(source, target).isSyndicated).toBe(true);
   });
 });

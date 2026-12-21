@@ -104,6 +104,7 @@ export function mergeRecords<T extends RecordSlim>(
             'sources',
             'eloScore',
             'isPrivate',
+            'isSyndicated',
             'recordCuratedAt',
             'recordUpdatedAt',
             'recordCreatedAt',
@@ -127,6 +128,7 @@ export function mergeRecords<T extends RecordSlim>(
     sources: allSources.length > 0 ? allSources : null,
     eloScore: Math.max(source.eloScore, target.eloScore),
     isPrivate: source.isPrivate || target.isPrivate,
+    isSyndicated: source.isSyndicated && target.isSyndicated,
     recordCuratedAt: getEarliestDate(source.recordCuratedAt, target.recordCuratedAt),
     // Use earliest dates for creation timestamps, most recent for update timestamps
     recordCreatedAt: getEarliestDate(source.recordCreatedAt, target.recordCreatedAt),

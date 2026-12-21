@@ -8,6 +8,8 @@ import {
   BadgeIcon,
   EyeIcon,
   EyeOffIcon,
+  MegaphoneIcon,
+  MegaphoneOffIcon,
   RefreshCwIcon,
   XIcon,
 } from 'lucide-react';
@@ -60,6 +62,7 @@ type RecordFormValues = {
   formatId: number | null;
   isCurated: boolean;
   isPrivate: boolean;
+  isSyndicated: boolean;
 };
 
 const defaultData: RecordFormValues = {
@@ -75,6 +78,7 @@ const defaultData: RecordFormValues = {
   formatId: null,
   isCurated: false,
   isPrivate: false,
+  isSyndicated: true,
 };
 
 const iconAction = css.raw({
@@ -116,6 +120,7 @@ function valuesFromRecord(record: RecordData): RecordFormValues {
     formatId: record.formatId,
     isCurated: record.recordCuratedAt !== null,
     isPrivate: record.isPrivate,
+    isSyndicated: record.isSyndicated,
   };
 }
 
@@ -147,6 +152,7 @@ function collectChanges(
   if (next.formatId !== base.formatId) changes.formatId = next.formatId;
   if (next.isCurated !== base.isCurated) changes.isCurated = next.isCurated;
   if (next.isPrivate !== base.isPrivate) changes.isPrivate = next.isPrivate;
+  if (next.isSyndicated !== base.isSyndicated) changes.isSyndicated = next.isSyndicated;
   if (next.title !== base.title) changes.title = next.title;
   if (next.sense !== base.sense) changes.sense = next.sense;
   if (next.abbreviation !== base.abbreviation) changes.abbreviation = next.abbreviation;
@@ -545,6 +551,29 @@ export function RecordForm({
                   }
                 />
                 <Tooltip.Content>{field.value ? 'Private' : 'Public'}</Tooltip.Content>
+              </Tooltip.Root>
+            )}
+          </form.Field>
+          <form.Field name="isSyndicated">
+            {(field) => (
+              <Tooltip.Root>
+                <Tooltip.Trigger
+                  render={
+                    <Toggle
+                      variant="outline"
+                      pressed={field.value}
+                      aria-label={field.value ? 'Syndicated' : 'Not syndicated'}
+                      onPressedChange={(pressed) => {
+                        field.handleChange(pressed);
+                        debouncedSave();
+                      }}
+                      disabled={isFormLoading}
+                    >
+                      {field.value ? <MegaphoneIcon /> : <MegaphoneOffIcon />}
+                    </Toggle>
+                  }
+                />
+                <Tooltip.Content>{field.value ? 'Syndicated' : 'Not syndicated'}</Tooltip.Content>
               </Tooltip.Root>
             )}
           </form.Field>

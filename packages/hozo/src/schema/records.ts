@@ -53,6 +53,7 @@ export const records = pgTable(
     mediaCaption: text('media_caption'),
     eloScore: integer('elo_score').notNull().default(1200),
     isPrivate: boolean('is_private').notNull().default(false),
+    isSyndicated: boolean('is_syndicated').notNull().default(true),
     recordCuratedAt: timestamp('curated_at', { withTimezone: true }),
     reminderAt: timestamp('reminder_at', { withTimezone: true }),
     sources: integrationTypeEnum('sources').array(),
