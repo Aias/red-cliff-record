@@ -3,7 +3,8 @@
  * Priority: environment-specific URL (DATABASE_URL_PROD/DEV) → fallback (DATABASE_URL)
  */
 export const getDatabaseUrl = (): string => {
-  const nodeEnv = process.env.NODE_ENV;
+  // Bun AOT inlines direct process.env.NODE_ENV reads, hiding the CLI's --dev override.
+  const { NODE_ENV: nodeEnv } = process.env;
   const prodUrl = process.env.DATABASE_URL_PROD;
   const devUrl = process.env.DATABASE_URL_DEV;
   const fallbackUrl = process.env.DATABASE_URL;

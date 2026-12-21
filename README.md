@@ -17,8 +17,8 @@ A personal knowledge repository that aggregates data from multiple external sour
 
 Before you begin, ensure you have the following installed:
 
-- **Bun** runtime & package manager (`curl -fsSL https://bun.sh/install | bash`)
-- **Node.js v24+** (check with `node --version`)
+- **Bun 1.5.0** runtime & package manager (`curl -fsSL https://bun.sh/install | bash -s "bun-v1.5.0"`)
+- **Node.js v26+** (check with `node --version`)
 - **PostgreSQL** (v14+ recommended) with the following extensions:
   - `vector` - for vector embeddings (install via `CREATE EXTENSION vector;`)
   - `pg_trgm` - for trigram text search (install via `CREATE EXTENSION pg_trgm;`)
@@ -256,6 +256,8 @@ Install the CLI globally once from the repo:
 bun link
 ```
 
+For faster startup, run `bun run build:cli` and use `./build/rcr`. To use that binary as `rcr` in the current shell, run `export PATH="$PWD/build:$PATH"` from the repository root. Rebuild it after pulling changes. Keep the binary in `build/` so it can locate the repository's `.env` and database helper. The linked source CLI and `bun run rcr` remain available.
+
 ```bash
 rcr --help                                # Commands; every command also takes --help
 
@@ -281,7 +283,7 @@ Conventions:
 - JSON payloads go in `--data` or on stdin.
 - Multi-valued filters repeat the flag (`--type entity --type concept`).
 - Boolean filters are unset unless given as `--flag` or `--no-flag`.
-- `--raw` prints only `data`; `--dev` uses the development database.
+- `--raw` prints only `data`; `--dev` requires `DATABASE_URL_DEV` and refuses to use the generic fallback.
 - `rcr sync <integration> --debug` fetches without writing records and saves raw API data to `.temp/`.
 
 ## Production Build & Deployment
@@ -293,6 +295,18 @@ Conventions:
 ```bash
 bun run build
 ```
+
+### Optional native builds
+
+Bun 1.5's experimental ahead-of-time compiler builds for the current platform. Run these from the repository root on the target host.
+
+```bash
+bun run build:aot    # Build the web assets, native server and CLI
+bun run test:aot     # Test both binaries with temporary settings
+bun run start:aot    # Serve the built app using dist/server/rcr-server
+```
+
+The executable includes the server code. Keep the matching `dist/client` assets on disk. Rebuild after each Vite build. Set `RCR_SERVER_AOT=1` for both `bun run build` and `bun run start` to opt in on a deployment host. Leave it unset to run the source server. See [PM2 deployment](scripts/deploy/README.md) for rollout and rollback.
 
 ### Deploy
 

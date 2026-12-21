@@ -91,7 +91,7 @@ export const SubmitMatchupInputSchema = z
       'winnerId' in input
         ? input.winnerId !== input.loserId
         : input.drawIds[0] !== input.drawIds[1],
-    { message: 'A record cannot face itself' }
+    { error: 'A record cannot face itself' }
   );
 
 /**

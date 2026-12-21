@@ -45,7 +45,7 @@ export const EnvSchema = EnvSchemaBase.refine(
     return !!(data.DATABASE_URL || data.DATABASE_URL_PROD || data.DATABASE_URL_DEV);
   },
   {
-    message:
+    error:
       'At least one database URL must be configured (DATABASE_URL, DATABASE_URL_PROD, or DATABASE_URL_DEV)',
   }
 );

@@ -14,10 +14,8 @@ jobs:
         with:
           node-version: '26'
 
-      # 2 – Install Bun
+      # 2 – Install the Bun version from package.json
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
 
       # 3 – Install dependencies
       - run: bun install
@@ -31,3 +29,22 @@ jobs:
       # 5 – Fail when the committed Zero schema differs from the generator's output
       - run: bun run zero:generate
       - run: git diff --exit-code src/shared/zero/schema.gen.ts
+
+  aot:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '26'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: cp .env.example .env
+      - run: bun run build:aot
+        env:
+          PUBLIC_URL: http://localhost
+      - run: bun run test:aot

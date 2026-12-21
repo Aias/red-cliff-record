@@ -26,8 +26,6 @@ jobs:
           node-version: '26'
           registry-url: https://registry.npmjs.org
       - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
       - run: bun install
         working-directory: .
       - id: version
