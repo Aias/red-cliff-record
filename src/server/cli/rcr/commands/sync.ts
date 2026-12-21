@@ -1,6 +1,7 @@
 import { Effect, Option } from 'effect';
 import { Argument, Command, Flag } from 'effect/cli';
 import { checkDatabaseConnection } from '@/server/db/connections/postgres';
+import { createIntegrationLogger } from '@/server/integrations/common/logging';
 import { describeError } from '@/server/integrations/runtime/errors';
 import {
   syncOne,
@@ -13,6 +14,8 @@ import { runAltTextIntegration } from '@/server/services/generate-alt-text';
 import { runSaveAvatarsIntegration } from '@/server/services/save-avatars';
 import { createError } from '../lib/errors';
 import { respondWith, success } from '../lib/output';
+
+const logger = createIntegrationLogger('rcr', 'sync');
 
 const INTEGRATIONS = [
   'github',
@@ -33,6 +36,9 @@ const DAILY_INTEGRATIONS: ReadonlyArray<IntegrationName> = [
   'github',
 ];
 
+const logFailure = (message: string) =>
+  Effect.tapError((error: unknown) => Effect.sync(() => logger.error(message, error)));
+
 const syncIntegration = (integration: IntegrationName, options: SyncOneOptions) =>
   Effect.gen(function* () {
     const startTime = performance.now();
@@ -40,14 +46,14 @@ const syncIntegration = (integration: IntegrationName, options: SyncOneOptions) 
       integration === 'github'
         ? [yield* syncOne('github-commits', options), yield* syncOne('github', options)]
         : [yield* syncOne(integration, options)];
-    return {
-      integration,
-      success: true,
-      entriesCreated: summaries.reduce((total, summary) => total + summary.entriesCreated, 0),
-      failedItems: summaries.reduce((total, summary) => total + summary.failures.length, 0),
-      duration: Math.round(performance.now() - startTime),
-    };
-  });
+    const entriesCreated = summaries.reduce((total, summary) => total + summary.entriesCreated, 0);
+    const failedItems = summaries.reduce((total, summary) => total + summary.failures.length, 0);
+    const duration = Math.round(performance.now() - startTime);
+    logger[failedItems > 0 ? 'warn' : 'complete'](
+      `Synced ${integration} in ${(duration / 1000).toFixed(1)}s: ${entriesCreated} new${failedItems > 0 ? `, ${failedItems} failed` : ''}`
+    );
+    return { integration, success: true, entriesCreated, failedItems, duration };
+  }).pipe(logFailure(`Failed to sync ${integration}`));
 
 const enrichSince = (since: Date) =>
   Effect.tryPromise({
@@ -58,7 +64,7 @@ const enrichSince = (since: Date) =>
       await runFormatEnrichment({ signal, since });
     },
     catch: (cause) => cause,
-  });
+  }).pipe(logFailure('Failed to enrich records'));
 
 type StepResult = { step: string; success: boolean; error?: string };
 
@@ -78,10 +84,21 @@ const dailySync = (options: SyncOneOptions, startedAt: Date) =>
       { concurrency: 'unbounded' }
     );
     if (!options.debug) results.push(yield* toStepResult('enrich', enrichSince(startedAt)));
-    const succeeded = results.filter((result) => result.success).length;
+    const failedSteps = results.filter((result) => !result.success).map((result) => result.step);
+    if (failedSteps.length > 0) {
+      logger.error(
+        `${failedSteps.length} of ${results.length} steps failed: ${failedSteps.join(', ')}`
+      );
+    } else {
+      logger.complete(`All ${results.length} steps succeeded`);
+    }
     return success({
       results,
-      summary: { total: results.length, succeeded, failed: results.length - succeeded },
+      summary: {
+        total: results.length,
+        succeeded: results.length - failedSteps.length,
+        failed: failedSteps.length,
+      },
     });
   });
 

@@ -284,7 +284,9 @@ export async function createMediaFromRaindropBookmarks() {
         return;
       }
 
-      logger.info(`Creating media for image ${image.id}`, newMedia.url, newMedia.contentTypeString);
+      logger.info(
+        `Creating media for image ${image.id}: ${newMedia.url} (${newMedia.contentTypeString})`
+      );
 
       const [newMediaRecord] = await db
         .insert(media)

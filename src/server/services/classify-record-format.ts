@@ -402,7 +402,7 @@ async function assignMissingFormats({ limit, since, signal }: FormatEnrichmentOp
     if (!result.ok) logger.error('Format classification failed', result.error);
     else if (result.value) assigned++;
   }
-  logger.info(`Assigned formats to ${assigned} of ${pending.length} record(s)`);
+  logger.complete(`Assigned formats to ${assigned} of ${pending.length} record(s)`);
   return assigned;
 }
 

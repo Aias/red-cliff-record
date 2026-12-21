@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { createIntegrationLogger } from '@/server/integrations/common/logging';
+
+const logger = createIntegrationLogger('common', 'url-utils');
 
 // More robust URL schema with custom error message
 const urlSchema = z.url({
@@ -68,7 +71,7 @@ export function mapUrl(url?: string | null): string | undefined {
     const { success, data } = validateAndFormatUrl(url, true);
     return success ? data : undefined;
   } catch {
-    console.error('Invalid URL:', url);
+    logger.warn(`Invalid URL: ${url}`);
     return undefined;
   }
 }
@@ -82,13 +85,13 @@ export const flexibleUrl = z.preprocess((val) => {
 
   // If not a string, return null
   if (typeof val !== 'string') {
-    console.warn(`Invalid URL type: expected string, got ${typeof val}`);
+    logger.warn(`Invalid URL type: expected string, got ${typeof val}`);
     return null;
   }
 
   // If empty string, return null
   if (val.trim() === '') {
-    console.warn('Empty string provided as URL, converting to null');
+    logger.warn('Empty string provided as URL, converting to null');
     return null;
   }
 
@@ -98,7 +101,7 @@ export const flexibleUrl = z.preprocess((val) => {
     return val;
   } catch {
     // Invalid URL format - return null
-    console.warn(
+    logger.warn(
       `Failed to parse invalid URL: "${val.length > 100 ? val.substring(0, 100) + '...' : val}"`
     );
     return null;

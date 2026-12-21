@@ -1,3 +1,4 @@
+import { styleText } from 'node:util';
 import { Effect } from 'effect';
 import { Flag, GlobalFlag } from 'effect/cli';
 import { formatErrorResult } from './errors';
@@ -14,12 +15,18 @@ export function success<T extends ResultValue>(data: T, meta?: ResultMeta): Succ
   return { data, meta };
 }
 
-const writeLine = (stream: NodeJS.WriteStream, value: unknown) =>
+const writeLine = (stream: NodeJS.WriteStream, line: string) =>
   Effect.callback<void>((resume) => {
-    stream.write(JSON.stringify(value) + '\n', () => resume(Effect.void));
+    stream.write(line + '\n', () => resume(Effect.void));
   });
 
-export const writeError = (error: unknown) => writeLine(process.stderr, formatErrorResult(error));
+export const writeError = (error: unknown) => {
+  const line = JSON.stringify(formatErrorResult(error));
+  return writeLine(
+    process.stderr,
+    process.stderr.isTTY ? styleText('red', line, { stream: process.stderr }) : line
+  );
+};
 
 /** Run a command's work and print its result to stdout. */
 export const respondWith = <S extends SuccessResult<ResultValue>, E, R>(
@@ -32,7 +39,7 @@ export const respondWith = <S extends SuccessResult<ResultValue>, E, R>(
     const duration = Math.round(performance.now() - startTime);
     yield* writeLine(
       process.stdout,
-      raw ? result.data : { ...result, meta: { ...result.meta, duration } }
+      JSON.stringify(raw ? result.data : { ...result, meta: { ...result.meta, duration } })
     );
   });
 

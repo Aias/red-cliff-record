@@ -141,7 +141,7 @@ export async function saveAvatarsToR2(): Promise<number> {
   const skippedCount = results.filter((r) => r.ok && r.value.status === 'skipped').length;
   const errorCount = results.filter((r) => !r.ok || r.value.status === 'error').length;
 
-  logger.complete(
+  logger[errorCount > 0 ? 'warn' : 'complete'](
     `Processed ${processedCount} avatars (${skippedCount} skipped, ${errorCount} errors)`
   );
   return processedCount;

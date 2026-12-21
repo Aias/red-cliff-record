@@ -848,7 +848,7 @@ export async function generateAltText(
   const skipped = resolvedResults.filter((r) => r.skipped).length;
   const failed = resolvedResults.filter((r) => !r.success).length;
 
-  logger.info(
+  logger[failed > 0 ? 'warn' : 'info'](
     `Alt text generation complete: ${generated} generated, ${skipped} skipped, ${failed} failed`
   );
 
@@ -866,7 +866,9 @@ export async function generateAltText(
       const embedResults = await embedRecordsByIds(recordIdsToEmbed);
       const embedSuccess = embedResults.filter((r) => r.success).length;
       const embedFailed = embedResults.filter((r) => !r.success).length;
-      logger.info(`Embedding regeneration: ${embedSuccess} succeeded, ${embedFailed} failed`);
+      logger[embedFailed > 0 ? 'warn' : 'info'](
+        `Embedding regeneration: ${embedSuccess} succeeded, ${embedFailed} failed`
+      );
     }
   }
 
