@@ -1,6 +1,6 @@
 {
   "name": "@aias/red-cliff-record",
-  "version": "0.17.5",
+  "version": "0.17.6",
   "license": "MIT",
   "author": {
     "name": "Nick Trombley",
@@ -20,7 +20,7 @@
   ],
   "type": "module",
   "scripts": {
-    "build": "bun run stylegen && bunx --bun vite build && if [ \"$RCR_SERVER_AOT\" = 1 ]; then bun run compile:server; fi",
+    "build": "bun run stylegen && bunx --bun vite build && if [ \"$(bun -e 'console.log(process.env.RCR_SERVER_AOT)')\" = 1 ]; then bun run compile:server; fi",
     "build:aot": "RCR_SERVER_AOT=1 bun run build && bun run build:cli",
     "build:cli": "bun compile --compile-autoload-dotenv src/server/cli/rcr/index.ts --outfile build/rcr",
     "check": "bun run lint && bun run typecheck && bun run format",
@@ -41,7 +41,7 @@
     "prebuild": "bash scripts/deploy/prepare-build.sh",
     "publish:hozo": "bun publish --cwd packages/hozo",
     "rcr": "bun src/server/cli/rcr/index.ts",
-    "start": "if [ \"$RCR_SERVER_AOT\" = 1 ]; then exec ./dist/server/rcr-server; else exec bun run server.ts; fi",
+    "start": "if [ \"$(bun -e 'console.log(process.env.RCR_SERVER_AOT)')\" = 1 ]; then exec ./dist/server/rcr-server; else exec bun run server.ts; fi",
     "start:aot": "NODE_ENV=production RCR_SERVER_AOT=1 bun run start",
     "start:zero": "mkdir -p .zero-cache && ZERO_UPSTREAM_PG_HIGH_AVAILABILITY_REPLICATION=false ZERO_UPSTREAM_PG_REPLICATION_SLOT_PER_REPLICA=false zero-cache",
     "stylegen": "panda build --clean --max-warnings 0",
