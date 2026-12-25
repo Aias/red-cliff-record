@@ -1,4 +1,4 @@
-import { PREDICATES, type Predicate, type PredicateSlug } from '@hozo';
+import { PREDICATES, type PredicateSlug } from '@hozo';
 import type { RecordType } from '@hozo/schema/records.shared';
 import { useQuery as useZeroQuery, type useZero } from '@rocicorp/zero/react';
 import { useQuery } from '@tanstack/react-query';
@@ -184,11 +184,6 @@ export async function readEloPool(
     matchupCount: counts.get(record.id) ?? 0,
   }));
   return { candidates, playedPairs };
-}
-
-/** Returns predicates keyed by slug (static data, no network request) */
-export function usePredicateMap(): Record<PredicateSlug, Predicate> {
-  return PREDICATES;
 }
 
 /** The minimal edge shape needed to resolve a record's title fallbacks. */
