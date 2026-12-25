@@ -27,11 +27,9 @@ export const Route = createFileRoute('/records/$recordId')({
 });
 
 type TreeNode = {
-  predicate?: PredicateSlug;
+  id: DbId;
   /** True for structural containment (contained_by/contains), false for citation (quotes/quoted_in) */
   isStructural: boolean;
-  title?: string | null;
-  id: DbId;
 };
 
 /** A tree edge whose far endpoint resolved. */
@@ -55,40 +53,27 @@ const resolveEdges = <TLink extends { predicate: PredicateSlug }, TRecord>(
     .sort((a, b) => chronologyAt(a.record) - chronologyAt(b.record) || a.record.id - b.record.id);
 };
 
-const toNode = (edge: TreeEdge<{ id: DbId; title: string | null }>): TreeNode => ({
-  predicate: edge.predicate,
-  isStructural: isStructuralContainment(edge.predicate),
-  id: edge.record.id,
-  title: edge.record.title,
-});
-
+/** Each family member once: ancestors, then the record among its siblings, then its children. */
 const flattenTree = (tree: RecordTreeData): TreeNode[] => {
-  const nodes: TreeNode[] = [];
+  const structuralById = new Map<DbId, boolean>();
+  const add = ({ predicate, record }: TreeEdge<ChronologyRecord>) =>
+    structuralById.set(
+      record.id,
+      structuralById.get(record.id) === true || isStructuralContainment(predicate)
+    );
 
   const parents = resolveEdges(tree.outgoingLinks, (link) => link.target);
   parents.forEach((parent) => {
-    const grandparents = resolveEdges(parent.record.outgoingLinks, (link) => link.target);
-    grandparents.forEach((grandparent) => nodes.push(toNode(grandparent)));
-
-    nodes.push(toNode(parent));
-
-    const siblings = resolveEdges(parent.record.incomingLinks, (link) => link.source);
-    siblings.forEach((sibling) => nodes.push(toNode(sibling)));
+    resolveEdges(parent.record.outgoingLinks, (link) => link.target).forEach(add);
+    add(parent);
   });
+  if (parents.length === 0) structuralById.set(tree.id, true);
 
-  // Only add if there are no outgoing links, otherwise we'll get duplicates from parent's child nodes.
-  if (parents.length === 0) {
-    nodes.push({
-      id: tree.id,
-      title: tree.title,
-      isStructural: true,
-    });
-  }
+  const siblingLinks = parents.flatMap((parent) => parent.record.incomingLinks);
+  resolveEdges(siblingLinks, (link) => link.source).forEach(add);
+  resolveEdges(tree.incomingLinks, (link) => link.source).forEach(add);
 
-  const children = resolveEdges(tree.incomingLinks, (link) => link.source);
-  children.forEach((child) => nodes.push(toNode(child)));
-
-  return nodes;
+  return Array.from(structuralById, ([id, isStructural]) => ({ id, isStructural }));
 };
 
 const scrollActiveCardIntoView = (card: HTMLElement | null) => {
@@ -162,7 +147,7 @@ function RouteComponent() {
   }, [tree]);
 
   const handleFinalize = useCallback(() => {
-    const idsToCurate = Array.from(new Set(nodes.map((t) => t.id)));
+    const idsToCurate = nodes.map((node) => node.id);
 
     // Calculate next ID before triggering mutations to avoid race conditions
     const skip = new Set(idsToCurate);

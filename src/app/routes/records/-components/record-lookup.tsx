@@ -24,7 +24,6 @@ import {
   type ReactNode,
 } from 'react';
 import { useTRPC } from '@/app/trpc';
-import { Badge } from '@/components/badge';
 import { Button, type ButtonProps } from '@/components/button';
 import { Command } from '@/components/command';
 import { Popover } from '@/components/popover';
@@ -34,6 +33,7 @@ import { useCreateRecord } from '@/lib/hooks/record-mutations';
 import type { RecordData } from '@/lib/hooks/record-queries';
 import { useDebounce } from '@/lib/hooks/use-debounce';
 import type { DbId } from '@/shared/types/api';
+import type { LinkUpsertInput } from '@/shared/zero/mutators';
 import { queries } from '@/shared/zero/queries';
 import { css } from '@/styled-system/css';
 import { styled } from '@/styled-system/jsx';
@@ -382,6 +382,7 @@ type RelationshipSelectorContextValue = {
   incoming: boolean;
   handlePredicateSelect: (selectedPredicate: PredicateSlug) => void;
   handleRecordSelect: (id: DbId) => void;
+  handleTargetClear: () => void;
   targetId: number | null;
   targetRecord?: RecordData;
 };
@@ -431,15 +432,12 @@ function RelationshipSelectorRoot({
   }, [incoming]);
   const [targetRecord] = useZeroQuery(targetId !== null && queries.record({ id: targetId }));
 
-  // Reset unsaved state when the popover closes, unless the target is
-  // controlled externally (initialTargetId) or we're editing an existing link.
+  // Discard an unsaved choice of target or predicate when the popover closes.
   const handleOpenChange = (nextOpen: boolean) => {
     setOpen(nextOpen);
     if (nextOpen) return;
-    if (!initialTargetId && !link) {
-      setTargetId(null);
-      setPredicate(null);
-    }
+    setTargetId(initialTarget);
+    setPredicate(link?.predicate ?? null);
     altRef.current = false;
     setAltPressed(false);
   };
@@ -470,7 +468,26 @@ function RelationshipSelectorRoot({
 
   const upsertLink = useUpsertLink();
 
-  const handleRecordSelect = (id: DbId) => setTargetId(id);
+  const saveLink = (endpoints: Pick<LinkUpsertInput, 'sourceId' | 'targetId' | 'predicate'>) => {
+    void upsertLink({ id: link?.id, ...endpoints }).then((updatedLink) => {
+      onComplete?.(updatedLink.sourceId, updatedLink.targetId, updatedLink.predicate);
+      handleOpenChange(false);
+    });
+  };
+
+  const handleTargetClear = () => setTargetId(null);
+
+  const handleRecordSelect = (id: DbId) => {
+    if (!link) {
+      setTargetId(id);
+      return;
+    }
+    saveLink({
+      sourceId: incoming ? id : sourceId,
+      targetId: incoming ? sourceId : id,
+      predicate: link.predicate,
+    });
+  };
 
   const handlePredicateSelect = (selectedPredicate: PredicateSlug) => {
     if (!targetId) return;
@@ -478,14 +495,10 @@ function RelationshipSelectorRoot({
     const swap = altRef.current;
     altRef.current = false;
     setAltPressed(false);
-    void upsertLink({
-      id: link?.id,
+    saveLink({
       sourceId: swap ? targetId : sourceId,
       targetId: swap ? sourceId : targetId,
       predicate: selectedPredicate,
-    }).then((updatedLink) => {
-      onComplete?.(updatedLink.sourceId, updatedLink.targetId, updatedLink.predicate);
-      handleOpenChange(false);
     });
   };
 
@@ -501,6 +514,7 @@ function RelationshipSelectorRoot({
     incoming,
     handlePredicateSelect,
     handleRecordSelect,
+    handleTargetClear,
     targetId,
     targetRecord,
   };
@@ -553,6 +567,7 @@ function RelationshipSelectorContent({
     incoming,
     handlePredicateSelect,
     handleRecordSelect,
+    handleTargetClear,
     targetId,
     targetRecord,
   } = useRelationshipSelectorContext();
@@ -576,25 +591,16 @@ function RelationshipSelectorContent({
       {!targetId && <RecordSearch onSelect={handleRecordSelect} />}
       {targetId && (
         <>
-          <Badge
-            css={{
-              margin: '1',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '2',
-              overflow: 'hidden',
-              borderWidth: '1px',
-              borderColor: 'divider',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {altPressed ? <ArrowLeftIcon /> : <ArrowRightIcon />}
-            <styled.span css={{ flex: '1', truncate: true, textAlign: 'center' }}>
-              {targetRecord ? targetRecord.title || targetRecord.id : <Spinner />}
-            </styled.span>
-            {targetRecord && <RecordTypeIcon type={targetRecord.type} />}
-          </Badge>
+          <styled.div css={{ padding: '1' }}>
+            <Button variant="outline" size="sm" onClick={handleTargetClear} css={{ width: 'full' }}>
+              {altPressed ? <ArrowLeftIcon /> : <ArrowRightIcon />}
+              <styled.span css={{ flex: '1', truncate: true }}>
+                {targetRecord ? targetRecord.title || targetRecord.id : <Spinner />}
+              </styled.span>
+              {targetRecord && <RecordTypeIcon type={targetRecord.type} />}
+              <ChevronDownIcon />
+            </Button>
+          </styled.div>
           <PredicateCombobox
             predicates={displayPredicates}
             includeNonCanonical={incoming}
