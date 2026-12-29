@@ -6,7 +6,7 @@ import {
   type PredicateSlug,
 } from '@hozo';
 import { useQuery as useZeroQuery } from '@rocicorp/zero/react';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -53,23 +53,42 @@ export interface RelationshipAction {
   onSelect(): void;
 }
 
+/** Formats with the query in their title: those starting with it first, then the most probable. */
+function matchFormats(
+  formats: readonly { id: DbId; title: string | null }[],
+  query: string,
+  probabilities: Record<string, number> = {}
+) {
+  const titleQuery = query.trim().toLowerCase();
+  return formats
+    .map(({ id, title }) => ({
+      id,
+      title,
+      position: title?.toLowerCase().indexOf(titleQuery) ?? -1,
+      probability: probabilities[id],
+    }))
+    .filter(({ position }) => position >= 0)
+    .sort(
+      (a, b) =>
+        Number(b.position === 0) - Number(a.position === 0) ||
+        (b.probability ?? 0) - (a.probability ?? 0)
+    );
+}
+
 /* --------------------------------------------------------------------------
  * RecordSearch –– picks a target record by querying the server.
- * No client‑side filtering; we rely entirely on server results.
+ * Formats are matched by title in the client; all other results come from the server.
  * -------------------------------------------------------------------------- */
-export type FormatSuggestion = { id: DbId; title: string; probability: number };
-
-export interface RecordSuggestions {
-  items: FormatSuggestion[];
-  isLoading: boolean;
-}
+/** As many formats as the menu fits above its footer without scrolling. */
+const FORMAT_LIMIT = 7;
 
 interface RecordSearchProps {
   onSelect(id: DbId): void;
-  suggestions?: RecordSuggestions;
+  /** Lists formats above other records, ranked by how well they describe this record. */
+  formatFor?: DbId;
 }
 
-export function RecordSearch({ onSelect, suggestions }: RecordSearchProps) {
+export function RecordSearch({ onSelect, formatFor }: RecordSearchProps) {
   const trpc = useTRPC();
   const [query, setQuery] = useState('');
   const createRecordMutation = useCreateRecord();
@@ -90,10 +109,27 @@ export function RecordSearch({ onSelect, suggestions }: RecordSearchProps) {
     )
   );
 
-  const trigramResults = trigram.data?.ids ?? [];
+  const [formats] = useZeroQuery(formatFor !== undefined && queries.formats());
+  const formatProbabilities = useQuery(
+    trpc.records.suggestFormats.queryOptions(
+      formatFor === undefined ? skipToken : { id: formatFor },
+      { staleTime: 5 * 60 * 1000 }
+    )
+  );
+  const formatResults =
+    query || formatProbabilities.data
+      ? matchFormats(formats ?? [], query, formatProbabilities.data)
+          .filter((format) => format.id !== formatFor)
+          .slice(0, FORMAT_LIMIT)
+      : [];
+  const formatIds = new Set(formatResults.map((r) => r.id));
+  const trigramResults = (trigram.data?.ids ?? []).filter((r) => !formatIds.has(r.id));
   const trigramIds = new Set(trigramResults.map((r) => r.id));
-  const vectorResults = (vector.data?.ids ?? []).filter((r) => !trigramIds.has(r.id));
-  const hasResults = trigramResults.length > 0 || vectorResults.length > 0;
+  const vectorResults = (vector.data?.ids ?? []).filter(
+    (r) => !formatIds.has(r.id) && !trigramIds.has(r.id)
+  );
+  const hasResults =
+    formatResults.length > 0 || trigramResults.length > 0 || vectorResults.length > 0;
   const isSearching = trigram.isFetching && !trigram.data;
 
   return (
@@ -107,23 +143,25 @@ export function RecordSearch({ onSelect, suggestions }: RecordSearchProps) {
       <Command.List>
         <Command.Item value="-" css={{ display: 'none' }} />
 
-        {query.length === 0 && suggestions?.isLoading && <Command.Loading />}
+        {!query && formatProbabilities.isLoading && <Command.Loading />}
 
-        {query.length === 0 && suggestions && suggestions.items.length > 0 && (
-          <Command.Group heading="Suggested">
-            {suggestions.items.map(({ id, probability }) => (
+        {formatResults.length > 0 && (
+          <Command.Group heading="Formats">
+            {formatResults.map(({ id, probability }) => (
               <Command.Item
                 key={id}
-                value={`suggested-${id}`}
+                value={String(id)}
                 onSelect={() => onSelect(id)}
                 css={{ display: 'flex', alignItems: 'center', gap: '2' }}
               >
                 <styled.div css={{ flex: '1', minWidth: '0' }}>
                   <SearchResultItem id={id} />
                 </styled.div>
-                <styled.span css={{ textStyle: 'xs', color: 'muted', flexShrink: '0' }}>
-                  {Math.round(probability * 100)}%
-                </styled.span>
+                {probability !== undefined && (
+                  <styled.span css={{ textStyle: 'xs', color: 'muted', flexShrink: '0' }}>
+                    {Math.round(probability * 100)}%
+                  </styled.span>
+                )}
               </Command.Item>
             ))}
           </Command.Group>
@@ -177,18 +215,46 @@ export function RecordSearch({ onSelect, suggestions }: RecordSearchProps) {
 }
 
 /* --------------------------------------------------------------------------
- * RecordPicker –– a popover button that picks or clears a single record,
- * for fields and filters that point at one other record (e.g. format).
+ * FormatSearch –– filters the records that are already used as a format.
+ * -------------------------------------------------------------------------- */
+function FormatSearch({ onSelect }: { onSelect(id: DbId): void }) {
+  const [query, setQuery] = useState('');
+  const [formats] = useZeroQuery(queries.formats());
+
+  return (
+    <Command.Root shouldFilter={false} loop css={{ width: 'full' }}>
+      <Command.Input
+        autoFocus
+        value={query}
+        onValueChange={setQuery}
+        placeholder="Find a format…"
+      />
+      <Command.List>
+        <Command.Empty>No formats found</Command.Empty>
+        <Command.Group>
+          {matchFormats(formats, query).map(({ id, title }) => (
+            <Command.Item key={id} value={String(id)} onSelect={() => onSelect(id)}>
+              {title}
+            </Command.Item>
+          ))}
+        </Command.Group>
+      </Command.List>
+    </Command.Root>
+  );
+}
+
+/* --------------------------------------------------------------------------
+ * FormatPicker –– a popover button that picks or clears a format. With a
+ * `recordId` it can pick any record; without one, only formats in use.
  * -------------------------------------------------------------------------- */
 const GhostTrigger = styled('button', ghostInput);
 
-interface RecordPickerProps {
+interface FormatPickerProps {
+  recordId?: DbId;
   id?: string;
   variant?: 'outline' | 'ghost';
   value: DbId | null;
   label: ReactNode;
-  suggestions?: RecordSuggestions;
-  onOpenChange?(open: boolean): void;
   onSelect(id: DbId): void;
   onClear(): void;
   placeholder?: string;
@@ -196,37 +262,32 @@ interface RecordPickerProps {
   size?: ButtonProps['size'];
 }
 
-export function RecordPicker({
+export function FormatPicker({
+  recordId,
   id,
   variant = 'outline',
   value,
   label,
-  suggestions,
-  onOpenChange,
   onSelect,
   onClear,
   placeholder = 'None',
   disabled,
   size = 'default',
-}: RecordPickerProps) {
+}: FormatPickerProps) {
   const [open, setOpen] = useState(false);
-  const changeOpen = (next: boolean) => {
-    setOpen(next);
-    onOpenChange?.(next);
-  };
 
   const handleSelect = (selectedId: DbId) => {
     onSelect(selectedId);
-    changeOpen(false);
+    setOpen(false);
   };
 
   const handleClear = () => {
     onClear();
-    changeOpen(false);
+    setOpen(false);
   };
 
   return (
-    <Popover.Root open={open} onOpenChange={changeOpen}>
+    <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger
         id={id}
         render={
@@ -290,7 +351,11 @@ export function RecordPicker({
             </Button>
           </styled.div>
         )}
-        <RecordSearch onSelect={handleSelect} suggestions={suggestions} />
+        {recordId === undefined ? (
+          <FormatSearch onSelect={handleSelect} />
+        ) : (
+          <RecordSearch onSelect={handleSelect} formatFor={recordId} />
+        )}
       </Popover.Content>
     </Popover.Root>
   );

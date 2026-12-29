@@ -43,6 +43,10 @@ export const queries = defineQueries({
   ),
   /** Records whose format is this record. */
   formatOf: defineQuery(IdArgsSchema, ({ args: { id } }) => zql.records.where('formatId', id)),
+  /** Every titled record that another record uses as its format. */
+  formats: defineQuery(() =>
+    zql.records.where('title', 'IS NOT', null).whereExists('formatOf').orderBy('title', 'asc')
+  ),
   /** Batch variant of `record` for list views. */
   recordsByIds: defineQuery(z.object({ ids: z.array(IdSchema) }), ({ args: { ids } }) =>
     zql.records
