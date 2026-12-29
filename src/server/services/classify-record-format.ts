@@ -1,12 +1,5 @@
 import { containmentPredicateSlugs, records, type PredicateSlug, type RecordSelect } from '@hozo';
-import {
-  choice,
-  noul,
-  type Description,
-  type NoulQuestion,
-  type NoulResponse,
-  type ResultFor,
-} from '@typesafe-ai/sdk';
+import { choice, noul, type Description } from '@typesafe-ai/sdk';
 import { EmptyFilter, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { db } from '@/server/db/connections/postgres';
@@ -22,9 +15,7 @@ const DEFINITION_LENGTH = 400;
 const EXAMPLES_PER_FORMAT = 5;
 const CONCURRENCY = 8;
 const NONE_LABEL = 'none of these';
-const CHOICE_KEY = 'format';
-const SUGGESTION_COUNT = 5;
-const SUGGESTION_FLOOR = 0.5;
+const MIN_USES_TO_SUGGEST = 2;
 const IMAGE_DESCRIPTIONS_LENGTH = 800;
 
 const logger = createIntegrationLogger('services', 'classify-record-format');
@@ -58,45 +49,32 @@ export function formatOptions(sources: FormatSource[]): FormatOption[] {
   });
 }
 
-export async function loadFormatVocabulary(): Promise<FormatOption[]> {
-  const used = await db.query.records.findMany({
-    where: { type: 'artifact', formatId: { isNotNull: true } },
-    columns: { formatId: true },
+/** Describes every format that at least `minUses` records use. */
+export async function loadFormatVocabulary(minUses = 1): Promise<FormatOption[]> {
+  const formats = await db.query.records.findMany({
+    where: { formatOf: true },
+    columns: { id: true, title: true, summary: true, sense: true, content: true },
+    extras: { uses: (format) => db.$count(records, eq(records.formatId, format.id)) },
+    with: {
+      format: { columns: { title: true } },
+      formatOf: {
+        columns: { title: true },
+        where: { recordCuratedAt: { isNotNull: true }, title: { isNotNull: true } },
+        orderBy: { recordCuratedAt: 'desc', id: 'desc' },
+        limit: EXAMPLES_PER_FORMAT,
+      },
+    },
+    orderBy: { title: 'asc' },
   });
-  const ids = [...new Set(used.flatMap((row) => (row.formatId === null ? [] : [row.formatId])))];
-  if (ids.length === 0) return [];
-  const [formats, curated] = await Promise.all([
-    db.query.records.findMany({
-      where: { id: { in: ids } },
-      columns: { id: true, title: true, summary: true, sense: true, content: true },
-      with: { format: { columns: { title: true } } },
-      orderBy: { title: 'asc' },
-    }),
-    db.query.records.findMany({
-      where: { type: 'artifact', formatId: { in: ids }, recordCuratedAt: { isNotNull: true } },
-      columns: { formatId: true, title: true },
-      orderBy: { recordCuratedAt: 'desc' },
-    }),
-  ]);
-  const examples = new Map<number, string[]>();
-  for (const record of curated) {
-    if (record.formatId === null || !record.title) continue;
-    const titles = examples.get(record.formatId) ?? [];
-    if (titles.length < EXAMPLES_PER_FORMAT)
-      examples.set(record.formatId, [...titles, record.title]);
-  }
   return formatOptions(
-    formats.flatMap((format) =>
-      format.title
+    formats.flatMap(({ title, uses, format, formatOf, ...fields }) =>
+      title && uses >= minUses
         ? [
             {
-              id: format.id,
-              title: format.title,
-              summary: format.summary,
-              sense: format.sense,
-              content: format.content,
-              parent: format.format?.title ?? null,
-              examples: examples.get(format.id) ?? [],
+              ...fields,
+              title,
+              parent: format?.title ?? null,
+              examples: formatOf.flatMap((example) => example.title ?? []),
             },
           ]
         : []
@@ -288,8 +266,6 @@ const classifiable = <
   imageDescriptions: describeImages(row.media),
 });
 
-export type FormatSuggestion = { id: number; title: string; probability: number };
-
 export function formatNouls(vocabulary: FormatOption[]) {
   return Object.fromEntries(
     vocabulary.map((option) => [
@@ -302,55 +278,26 @@ export function formatNouls(vocabulary: FormatOption[]) {
   );
 }
 
-type SuggestionAnswer = ResultFor<FormatQuestion['question']> | NoulResponse;
+const FormatProbabilitiesSchema = z.record(z.string(), z.number());
 
-export function rankSuggestions(
-  answers: Readonly<Record<string, SuggestionAnswer>>,
-  vocabulary: FormatOption[],
-  idsByLabel: ReadonlyMap<string, number>,
-  recordId: number,
-  limit = SUGGESTION_COUNT
-): FormatSuggestion[] {
-  const pick = answers[CHOICE_KEY];
-  const pickedId = pick?.type === 'choice' ? idsByLabel.get(pick.choice) : undefined;
-  return vocabulary
-    .flatMap((option) => {
-      const answer = answers[String(option.id)];
-      if (answer?.type !== 'noul' || option.id === recordId) return [];
-      const keep = option.id === pickedId || answer.noul >= SUGGESTION_FLOOR;
-      return keep ? [{ id: option.id, title: option.title, probability: answer.noul }] : [];
-    })
-    .sort((a, b) => b.probability - a.probability)
-    .slice(0, limit);
-}
-
-const FormatSuggestionSchema = z.object({
-  id: z.number(),
-  title: z.string(),
-  probability: z.number(),
-});
-
-export async function suggestRecordFormats(recordId: number): Promise<FormatSuggestion[] | null> {
+/** How likely each established format is to describe the record, keyed by format ID. */
+export async function suggestRecordFormats(recordId: number) {
   const row = await db.query.records.findFirst({
     where: { id: recordId },
     columns: CLASSIFIABLE_COLUMNS,
     with: ORIGIN_RELATIONS,
   });
   if (!row) return null;
-  const vocabulary = await loadFormatVocabulary();
-  if (vocabulary.length === 0) return [];
-  const { question, idsByLabel } = formatQuestion(vocabulary);
-  const questions: Record<string, FormatQuestion['question'] | NoulQuestion> = {
-    ...formatNouls(vocabulary),
-    [CHOICE_KEY]: question,
-  };
+  const vocabulary = await loadFormatVocabulary(MIN_USES_TO_SUGGEST);
+  if (vocabulary.length === 0) return {};
   const { result } = await judge({
     recordId,
     question: 'format_suggestions',
     state: formatState(classifiable(row)),
-    questions,
-    decide: (answers) => rankSuggestions(answers, vocabulary, idsByLabel, recordId),
-    reuse: z.array(FormatSuggestionSchema),
+    questions: formatNouls(vocabulary),
+    decide: (answers) =>
+      Object.fromEntries(Object.entries(answers).map(([id, answer]) => [id, answer.noul])),
+    reuse: FormatProbabilitiesSchema,
   });
   return result;
 }

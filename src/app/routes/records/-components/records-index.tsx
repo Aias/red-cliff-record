@@ -18,7 +18,7 @@ import type { DbId } from '@/shared/types/api';
 import { css } from '@/styled-system/css';
 import { styled } from '@/styled-system/jsx';
 import { RecordLink } from './record-link';
-import { RecordPicker } from './record-lookup';
+import { FormatPicker } from './record-lookup';
 import { SortMenu } from './sort-menu';
 import { recordTypeIcons } from './type-icons';
 
@@ -252,7 +252,7 @@ export const RecordsIndex = () => {
         </styled.div>
         <styled.div css={{ display: 'flex', flexDirection: 'column', gap: '1.5' }}>
           <Label htmlFor="format">Format</Label>
-          <RecordPicker
+          <FormatPicker
             id="format"
             value={formatId ?? null}
             label={formatId !== undefined ? <FormatFilterLabel id={formatId} /> : null}

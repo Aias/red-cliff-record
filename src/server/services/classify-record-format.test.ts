@@ -4,7 +4,6 @@ import {
   describeOrigin,
   formatOptions,
   formatQuestion,
-  rankSuggestions,
 } from './classify-record-format';
 
 describe('formatQuestion', () => {
@@ -98,56 +97,5 @@ describe('describeImages', () => {
       describeImages([{ altText: ' A tall tower. ' }, { altText: null }, { altText: 'A pond.' }])
     ).toBe('A tall tower. A pond.');
     expect(describeImages([{ altText: '' }])).toBeNull();
-  });
-});
-
-describe('rankSuggestions', () => {
-  const vocabulary = [
-    { id: 1, title: 'Photography', description: null },
-    { id: 2, title: 'Place', description: null },
-    { id: 3, title: 'Words', description: null },
-    { id: 4, title: 'Self', description: null },
-  ];
-  const idsByLabel = new Map(vocabulary.map((option) => [option.title, option.id]));
-  const answer = (noul: number) => ({ type: 'noul' as const, noul });
-  const pick = (choice: string) => ({
-    type: 'choice' as const,
-    choice,
-    confidence: 0.7,
-    probabilities: { [choice]: 1 },
-  });
-
-  test('sorts by probability, keeps formats more likely than not, never the record itself', () => {
-    expect(
-      rankSuggestions(
-        {
-          format: pick('Place'),
-          '1': answer(0.92),
-          '2': answer(0.62),
-          '3': answer(0.36),
-          '4': answer(0.9),
-        },
-        vocabulary,
-        idsByLabel,
-        4
-      )
-    ).toEqual([
-      { id: 1, title: 'Photography', probability: 0.92 },
-      { id: 2, title: 'Place', probability: 0.62 },
-    ]);
-  });
-
-  test('always includes the chosen format, even below the floor, at its own position', () => {
-    expect(
-      rankSuggestions(
-        { format: pick('Words'), '1': answer(0.55), '2': answer(0.1), '3': answer(0.3) },
-        vocabulary,
-        idsByLabel,
-        4
-      )
-    ).toEqual([
-      { id: 1, title: 'Photography', probability: 0.55 },
-      { id: 3, title: 'Words', probability: 0.3 },
-    ]);
   });
 });

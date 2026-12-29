@@ -1,6 +1,6 @@
 import type { RecordType } from '@hozo/schema/records.shared';
 import { useForm } from '@tanstack/react-form';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
   ArrowUpRightIcon,
@@ -13,7 +13,7 @@ import {
   RefreshCwIcon,
   XIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { toast } from 'sonner';
 import { z } from 'zod';
 import { useTRPC } from '@/app/trpc';
@@ -38,7 +38,7 @@ import { useKeyboardShortcut } from '@/lib/keyboard-shortcuts/use-keyboard-short
 import type { UpdateRecordInput } from '@/shared/zero/mutators';
 import { css } from '@/styled-system/css';
 import { styled } from '@/styled-system/jsx';
-import { RecordPicker } from './record-lookup';
+import { FormatPicker } from './record-lookup';
 import { Metabar } from './record-metabar';
 import { recordTypeIcons, recordTypeOrder } from './type-icons';
 
@@ -176,13 +176,6 @@ export function RecordForm({
   const routerState = useRouterState({ select: (s) => s.location.state });
   const { data: record, isLoading, isError } = useRecord(recordId);
   const trpc = useTRPC();
-  const [formatPickerOpen, setFormatPickerOpen] = useState(false);
-  const formatSuggestions = useQuery(
-    trpc.records.suggestFormats.queryOptions(
-      { id: recordId },
-      { enabled: formatPickerOpen, staleTime: 5 * 60 * 1000 }
-    )
-  );
 
   const titleInputRef = useRef<HTMLInputElement>(null);
   const mediaCaptionRef = useRef<HTMLTextAreaElement>(null);
@@ -598,8 +591,9 @@ export function RecordForm({
                         };
                         return (
                           <styled.div css={{ display: 'flex', alignItems: 'center', gap: '2' }}>
-                            <RecordPicker
+                            <FormatPicker
                               id="format"
+                              recordId={recordId}
                               variant="ghost"
                               value={field.value}
                               label={
@@ -609,11 +603,6 @@ export function RecordForm({
                               }
                               placeholder="No format"
                               disabled={isFormLoading}
-                              suggestions={{
-                                items: formatSuggestions.data ?? [],
-                                isLoading: formatSuggestions.isLoading,
-                              }}
-                              onOpenChange={setFormatPickerOpen}
                               onSelect={(value) => {
                                 field.handleChange(value);
                                 debouncedSave();
